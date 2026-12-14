@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">MediaPipeTracking</string>
+    <string name="settings_title">Настройки трекинга</string>
+    <string name="enter">Войти</string>
+</resources>
