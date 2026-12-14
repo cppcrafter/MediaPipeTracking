@@ -28,13 +28,25 @@ jobs:
           java-version: '17'
           cache: gradle
 
-      # ubuntu-latest runners already ship the Android SDK (ANDROID_HOME);
-      # android-actions/setup-android@v3 currently breaks on cmdline-tools 16,
-      # so install the packages directly with sdkmanager.
+      # ubuntu-latest runners already ship the Android SDK (ANDROID_HOME),
+      # but sdkmanager is not on PATH and android-actions/setup-android@v3
+      # currently breaks on cmdline-tools 16. Locate it (or fetch it) ourselves.
       - name: Install SDK packages
         run: |
-          yes | sdkmanager --licenses >/dev/null || true
-          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          export ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f 2>/dev/null | head -n1)"
+          if [ -z "$SDKMANAGER" ]; then
+            echo "sdkmanager not found, downloading command-line tools..."
+            mkdir -p "$ANDROID_HOME/cmdline-tools/latest"
+            curl -sL -o /tmp/cmdtools.zip https://dl.google.com/android/repository/commandlinetools-linux-13114758_latest.zip
+            unzip -q /tmp/cmdtools.zip -d /tmp/cmdtools
+            cp -r /tmp/cmdtools/cmdline-tools/* "$ANDROID_HOME/cmdline-tools/latest/"
+            SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          fi
+          echo "Using sdkmanager: $SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
 
       - name: Build release APK
         run: |
